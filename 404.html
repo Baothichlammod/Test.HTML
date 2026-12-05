@@ -1,138 +1,42 @@
-<!DOCTYPE html>
-<html lang="vi">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Key &amp; Điều hướng | Baothichlammod</title>
-    <style>
-        :root {
-            --bg: #0f172a;
-            --card: #1e293b;
-            --text: #f8fafc;
-            --muted: #94a3b8;
-            --accent: #38bdf8;
-            --success: #22c55e;
-            --border: #334155;
-        }
-        * { box-sizing: border-box; margin: 0; padding: 0; }
-        body {
-            font-family: system-ui, -apple-system, sans-serif;
-            background: var(--bg);
-            color: var(--text);
-            min-height: 100vh;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            padding: 20px;
-        }
-        .box {
-            width: 100%;
-            max-width: 440px;
-            background: var(--card);
-            border: 1px solid var(--border);
-            border-radius: 14px;
-            padding: 24px;
-            text-align: center;
-            box-shadow: 0 12px 30px rgba(0, 0, 0, 0.35);
-        }
-        h1 { font-size: 1.35rem; margin-bottom: 8px; }
-        p { color: var(--muted); font-size: 0.95rem; line-height: 1.5; }
-        .key-box {
-            margin: 18px 0;
-            padding: 14px;
-            background: var(--bg);
-            border: 1px dashed var(--accent);
-            border-radius: 10px;
-            font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-            font-size: 1rem;
-            color: var(--accent);
-            word-break: break-all;
-            user-select: all;
-        }
-        .actions {
-            display: flex;
-            gap: 10px;
-            justify-content: center;
-            flex-wrap: wrap;
-            margin-top: 16px;
-        }
-        button, a.btn {
-            cursor: pointer;
-            border: none;
-            border-radius: 8px;
-            padding: 10px 16px;
-            font-size: 0.92rem;
-            font-weight: 600;
-            text-decoration: none;
-            transition: opacity 0.2s, transform 0.1s;
-        }
-        button:active, a.btn:active { transform: scale(0.98); }
-        .btn-copy { background: var(--accent); color: #082f49; }
-        .btn-copy.copied { background: var(--success); color: #052e16; }
-        .btn-home { background: var(--border); color: var(--text); }
-        .hidden { display: none; }
-    </style>
-</head>
-<body>
-    <!-- Giao diện khi phát hiện key trên URL -->
-    <div id="keyView" class="box hidden">
-        <h1>Key của bạn đã sẵn sàng</h1>
-        <p>Sao chép mã bên dưới để dán vào script hoặc trình xác thực của bạn.</p>
-        <div id="keyValue" class="key-box"></div>
-        <div class="actions">
-            <button id="copyBtn" class="btn-copy" onclick="copyKey()">Sao chép Key</button>
-            <a href="/" class="btn btn-home">Về trang chủ</a>
-        </div>
-    </div>
+async function claimKey() {
+  const btn = document.getElementById("getKeyBtn");
+  const status = document.getElementById("statusText");
+  const keyBox = document.getElementById("keyBox");
 
-    <!-- Giao diện 404 thông thường -->
-    <div id="notFoundView" class="box hidden">
-        <h1>404 - Không tìm thấy trang</h1>
-        <p>Đường dẫn bạn truy cập không tồn tại hoặc đã được thay đổi.</p>
-        <div class="actions">
-            <a href="/" class="btn btn-copy">Về trang chủ</a>
-            <a href="https://t.me/Baothichlammod" target="_blank" rel="noopener" class="btn btn-home">Telegram hỗ trợ</a>
-        </div>
-    </div>
+  btn.disabled = true;
+  status.textContent = "Đang tự tạo key mới...";
 
-    <script>
-        (function () {
-            // Lấy phần cuối của đường dẫn, ví dụ /getkey/BAOTHICHLAMMOD-XXXX-XXXX
-            const parts = window.location.pathname.split("/").filter(Boolean);
-            const lastSegment = parts.length > 0 ? decodeURIComponent(parts[parts.length - 1]) : "";
+  try {
+    const res = await fetch(`${SUPABASE_URL}/rest/v1/rpc/generate_and_claim_key`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "apikey": SUPABASE_ANON_KEY,
+        "Authorization": `Bearer ${SUPABASE_ANON_KEY}`
+      },
+      body: JSON.stringify({
+        p_prefix: "BAOTHICHLAMMOD"
+      })
+    });
 
-            // Kiểm tra định dạng key (ví dụ bắt đầu bằng BAOTHICHLAMMOD-)
-            const isKey = /^BAOTHICHLAMMOD-[A-Z0-9-]+$/i.test(lastSegment);
+    if (!res.ok) {
+      throw new Error(`HTTP ${res.status}`);
+    }
 
-            if (isKey) {
-                document.getElementById("keyValue").textContent = lastSegment;
-                document.getElementById("keyView").classList.remove("hidden");
-            } else {
-                document.getElementById("notFoundView").classList.remove("hidden");
-            }
-        })();
+    const generatedKey = await res.json();
 
-        function copyKey() {
-            const keyText = document.getElementById("keyValue").textContent;
-            const btn = document.getElementById("copyBtn");
+    if (!generatedKey) {
+      keyBox.textContent = "KHÔNG TẠO ĐƯỢC KEY";
+      status.textContent = "Vui lòng thử lại.";
+      btn.disabled = false;
+      return;
+    }
 
-            navigator.clipboard.writeText(keyText).then(() => {
-                btn.textContent = "Đã sao chép!";
-                btn.classList.add("copied");
-                setTimeout(() => {
-                    btn.textContent = "Sao chép Key";
-                    btn.classList.remove("copied");
-                }, 2000);
-            }).catch(() => {
-                // Dự phòng nếu trình duyệt chặn clipboard API
-                const range = document.createRange();
-                range.selectNode(document.getElementById("keyValue"));
-                window.getSelection().removeAllRanges();
-                window.getSelection().addRange(range);
-                document.execCommand("copy");
-                btn.textContent = "Đã sao chép!";
-            });
-        }
-    </script>
-</body>
-</html>
+    keyBox.textContent = generatedKey;
+    localStorage.setItem(DEVICE_STORAGE_KEY, generatedKey);
+    status.textContent = "Đã tự sinh key mới và lưu vào hệ thống!";
+  } catch (err) {
+    btn.disabled = false;
+    status.textContent = "Lỗi khi tạo key: " + err.message;
+  }
+}
